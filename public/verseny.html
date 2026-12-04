@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1E5A3C">
+    <title>Verseny – Versenylebonyolító</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main id="app">
+    <p class="muted">Betöltés...</p>
+</main>
+
+<div class="actionbar hide" id="actionbar">
+    <div class="actionbar-inner">
+        <span class="hint" id="actionHint"></span>
+        <button type="button" class="btn hide" id="secondaryAction"></button>
+        <button type="button" class="btn btn-primary" id="primaryAction"></button>
+    </div>
+</div>
+
+<!-- Eredményrögzítő lap: nagy, egykézzel kezelhető +/− gombok -->
+<dialog class="sheet" id="scoreSheet" aria-labelledby="scoreTitle">
+    <form method="dialog" class="sheet-body" id="scoreForm">
+        <div class="sheet-title">
+            <h2 id="scoreTitle">Eredmény</h2>
+            <button type="button" class="btn btn-small" data-close>Mégse</button>
+        </div>
+        <div class="score-sides">
+            <div class="score-side s1">
+                <div class="tn" id="sTeam1"></div>
+                <label class="visually-hidden" for="sScore1">Piros oldal pontszáma</label>
+                <input type="number" id="sScore1" min="0" max="999" inputmode="numeric">
+                <div class="stepper"><button type="button" data-step="1,-1" aria-label="Piros oldal mínusz egy">−</button><button type="button" data-step="1,1" aria-label="Piros oldal plusz egy">+</button></div>
+            </div>
+            <div class="score-side s2">
+                <div class="tn" id="sTeam2"></div>
+                <label class="visually-hidden" for="sScore2">Kék oldal pontszáma</label>
+                <input type="number" id="sScore2" min="0" max="999" inputmode="numeric">
+                <div class="stepper"><button type="button" data-step="2,-1" aria-label="Kék oldal mínusz egy">−</button><button type="button" data-step="2,1" aria-label="Kék oldal plusz egy">+</button></div>
+            </div>
+        </div>
+        <p class="small muted" id="scoreRule"></p>
+        <p class="form-error" id="scoreError" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-block" id="scoreSave">Eredmény mentése</button>
+    </form>
+</dialog>
+
+<script src="/js/common.js"></script>
+<script src="/js/render.js"></script>
+<script src="/js/tournamentForm.js"></script>
+<script src="/js/register.js"></script>
+<script>
+    const { API, Auth, esc, toast, confirmDialog, statusChip, formatDate, formData } = VL;
+    const R = VLRender;
+    VL.renderTopbar();
+
+    const params = new URLSearchParams(location.search);
+    const id = Number(params.get('id'));
+    const app = document.getElementById('app');
+    let state = null;
+    let tab = null;
+    let editing = false;
+
+    //betöltés
+    async function load() {
+        try {
+            state = await API.get(`/tournaments/${id}`);
+            document.title = `${state.tournament.name} – Versenylebonyolító`;
+            render();
+        } catch (err) {
+            app.innerHTML = `<div class="empty"><strong>Nem sikerült megnyitni a versenyt</strong>${esc(err.message)}<p style="margin-top:12px"><a class="btn" href="/">Vissza a versenyekhez</a></p></div>`;
+        }
+    }
+
+    //megjelenítés
+    function render() {
+        const t = state.tournament;
+        const org = state.viewer.is_organizer;
+        if (!tab) tab = t.status === 0 ? 'entries' : t.status === 1 ? 'matches' : 'standings';
+        const publicUrl = `${location.origin}/v/${t.public_code}`;
+        const entryWord = t.individual_entry ? 'Játékosok' : 'Csapatok';
+
+        app.innerHTML = `
+        <div class="page-head">
+            <h1>${esc(t.name)}</h1>
+            <div class="meta">
+                ${statusChip(t.status)}
+                <span class="chip">${esc(t.format_name)}</span>
+                ${t.sport ? `<span class="chip">${esc(t.sport)}</span>` : ''}
+                ${t.event_date ? `<span class="chip">${formatDate(t.event_date)}</span>` : ''}
+                <span class="chip"><span class="live-dot" id="liveDot" aria-hidden="true"></span><span id="liveText">Kapcsolódás...</span></span>
+            </div>
+            ${t.description ? `<p style="margin-top:12px">${esc(t.description)}</p>` : ''}
+            <p class="small muted" style="margin-top:8px">Szervező: ${t.organizer_username ? `<a href="/profil.html?u=${encodeURIComponent(t.organizer_username)}">${esc(t.organizer_username)}</a>` : 'ismeretlen'}</p>
+            <div class="share">
+                <label class="visually-hidden" for="shareUrl">Publikus link</label>
+                <input id="shareUrl" readonly value="${esc(publicUrl)}">
+                <button type="button" class="btn btn-small" id="copyLink">Link másolása</button>
+            </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+            <button type="button" role="tab" data-tab="entries" aria-selected="${tab === 'entries'}">${entryWord} (${state.entries.length})</button>
+            <button type="button" role="tab" data-tab="matches" aria-selected="${tab === 'matches'}">Mérkőzések</button>
+            <button type="button" role="tab" data-tab="standings" aria-selected="${tab === 'standings'}">Állás</button>
+        </div>
+
+        <div id="tabBody">${tab === 'entries' ? entriesTab() : tab === 'matches' ? matchesTab() : standingsTab()}</div>
+
+        ${org ? `<section class="panel" style="margin-top:24px">
+            <h3 style="margin-bottom:8px">Verseny kezelése</h3>
+            ${state.actions.can_reset ? `<p class="small muted">A sorsolás visszavonása törli az összes mérkőzést és eredményt; a nevezések megmaradnak.</p>
+                <button type="button" class="btn btn-danger" id="resetBtn">Sorsolás visszavonása</button>` : ''}
+            <button type="button" class="btn btn-danger" id="deleteBtn">Verseny törlése</button>
+        </section>` : ''}`;
+
+        bind();
+        renderActionbar();
+        setLive(liveOn);
+    }
+
+    function settingsSummary(t) {
+        const items = [];
+        if (t.sets_to_win) items.push(`${t.sets_to_win} nyert szettig`);
+        if ([3, 4, 5, 6].includes(t.format_id)) items.push(`pontozás: győzelem ${t.points_win}, döntetlen ${t.points_draw}, vereség ${t.points_loss}`);
+        items.push(t.allow_draw ? 'döntetlen engedélyezett' : 'döntetlen nem lehetséges');
+        if (t.format_id === 4 || t.format_id === 6) items.push(t.rounds_count === 2 ? 'kétkörös' : 'egykörös');
+        if (t.format_id === 3 || t.format_id === 5) items.push(t.rounds_count === null ? 'szabad fordulószám (a szervező zárja le)' : `${t.rounds_count} forduló`);
+        if (t.format_id === 6) items.push(`${t.group_count} csoport, csoportonként ${t.advance_count} továbbjutó`);
+        if (t.playoff_format_id) items.push(`rájátszás: ${t.playoff_format_id === 2 ? 'kétvereséges' : 'egyenes'} kiesés${t.format_id === 3 ? ` (${t.advance_count} játékos)` : ''}`);
+        return items.join('; ');
+    }
+
+    function entriesTab() {
+        const t = state.tournament;
+        const org = state.viewer.is_organizer;
+        const prep = t.status === 0;
+        const dyp = !!t.individual_entry;
+        let html = '';
+
+        if (org && prep && editing) {
+            return `<section class="panel"><div class="panel-head"><h2>Beállítások</h2></div>
+                <form id="editForm" novalidate><div id="editFields"></div>
+                <p class="form-error" id="editError" role="alert"></p>
+                <div class="row"><button type="button" class="btn" id="cancelEdit">Mégse</button>
+                <button type="submit" class="btn btn-primary">Mentés</button></div></form></section>`;
+        }
+
+        html += `<section class="panel"><div class="panel-head"><h3>Szabályok</h3>
+            ${org && prep ? '<button type="button" class="btn btn-small" id="editBtn">Szerkesztés</button>' : ''}</div>
+            <p class="small" style="margin:0">${esc(settingsSummary(t))}</p></section>`;
+
+        if (org && prep) {
+            html += `<section class="panel"><h3 style="margin-bottom:10px">Nevezés felvétele</h3>
+                <form id="entryForm" novalidate>
+                ${dyp
+                    ? `<label class="field"><span>Játékos neve</span><input name="p1" required maxlength="51" placeholder="Név vagy @felhasználónév"></label>`
+                    : `<label class="field"><span>Csapatnév</span><input name="team_name" maxlength="50" placeholder="Ha üres, a játékosok nevéből készül"></label>
+                       <div class="row">
+                         <label class="field"><span>1. játékos</span><input name="p1" maxlength="51" placeholder="Név vagy @felhasználónév"></label>
+                         <label class="field"><span>2. játékos</span><input name="p2" maxlength="51" placeholder="Nem kötelező"></label>
+                       </div>`}
+                <p class="small muted">Regisztrált játékost @felhasználónévvel adj meg, így az eredmény a profiljába is bekerül.</p>
+                <p class="form-error" id="entryError" role="alert"></p>
+                <button type="submit" class="btn btn-primary btn-block">Nevezés felvétele</button>
+                </form>
+                <label class="check" style="margin-top:12px"><input type="checkbox" id="regToggle" ${t.registration_open ? 'checked' : ''}> Online nevezés nyitva</label>
+                <p class="small muted" style="margin:0">Amíg nyitva van, a fenti publikus linken bárki nevezhet, regisztráció nélkül is.</p>
+            </section>`;
+        }
+
+        // előnevezés (fiókkal vagy anélkül) – a szervező a fenti űrlappal vesz fel nevezést
+        if (!org) html += VLRegister.html(state);
+
+        const canRemove = (e) => prep && (org || e.entry_id === state.viewer.my_entry_id);
+        html += `<section class="panel"><h3 style="margin-bottom:6px">${dyp ? 'Nevezett játékosok' : 'Nevezett csapatok'}</h3>
+            ${state.entries.length === 0
+                ? `<div class="empty"><strong>Még nincs nevezés</strong>${org ? 'Vedd fel a résztvevőket, vagy várd az online jelentkezéseket.' : 'Légy te az első!'}</div>`
+                : `<ul class="entries">${state.entries.map(e => `<li>
+                    <div class="e-name"><b class="${e.entry_id === state.viewer.my_entry_id ? 'mine' : ''}">${esc(e.name)}</b>
+                        ${VL.membersLine(e, dyp)}
+                        ${e.group_number ? `<span class="small muted">${String.fromCharCode(64 + e.group_number)} csoport</span>` : ''}
+                    </div>
+                    ${org && prep && !dyp ? `<label class="visually-hidden" for="seed${e.entry_id}">Kiemelés</label>
+                        <input class="seed" id="seed${e.entry_id}" type="number" min="1" inputmode="numeric" placeholder="–" title="Kiemelés (1 = legerősebb)" value="${e.seed_position ?? ''}" data-seed="${e.entry_id}">`
+                        : (e.seed_position && !dyp ? `<span class="chip">${e.seed_position}. kiemelt</span>` : '')}
+                    ${canRemove(e) ? `<button type="button" class="btn btn-small btn-danger" data-remove="${e.entry_id}" aria-label="${esc(e.name)} törlése">Törlés</button>` : ''}
+                </li>`).join('')}</ul>
+                ${org && prep && !dyp ? '<p class="small muted" style="margin:10px 0 0">Kiemelés: az 1. kiemelt a legerősebb. A kiemeltek külön ágra kerülnek, és ők kapják az erőnyerőket; a többiek sorsolása véletlenszerű.</p>' : ''}`}
+            </section>`;
+        return html;
+    }
+
+    function matchesTab() {
+        if (state.stages.length === 0) {
+            return `<div class="empty"><strong>Még nincs sorsolás</strong>${state.viewer.is_organizer
+                ? 'Ha minden nevezés megvan, indítsd el a sorsolást a lenti gombbal.' : 'A szervező hamarosan elindítja a sorsolást.'}</div>`;
+        }
+        const editable = !!(state.actions && state.actions.can_record);
+        return state.stages.slice().reverse().map(s => `
+            <section style="margin-bottom:22px">
+                ${state.stages.length > 1 ? `<h2 style="margin-bottom:10px">${esc(s.title)}</h2>` : ''}
+                ${R.renderStageMatches(s, { editable: editable && s.stage === state.tournament.current_stage }, state.tournament)}
+            </section>`).join('');
+    }
+
+    function standingsTab() {
+        let html = R.renderFinal(state.final_standings);
+        for (const s of state.stages.slice().reverse()) {
+            if (s.type === 'rounds') {
+                html += `<section class="panel"><h3 style="margin-bottom:8px">${s.individual ? 'Egyéni ranglista' : 'Tabella'}${state.stages.length > 1 ? ` – ${esc(s.title)}` : ''}</h3>
+                    ${R.renderTable(s.table, { individual: s.individual, qualify: s.individual && state.tournament.playoff_format_id ? state.tournament.advance_count : 0 })}
+                    <p class="small muted" style="margin:8px 0 0">Sorrend: pontszám${s.table && s.table[0] && 'buchholz' in s.table[0] ? ', Buchholz' : s.individual ? '' : ', egymás elleni eredmény'}, különbség, szerzett pontok.</p></section>`;
+            } else if (s.type === 'groups') {
+                html += s.groups.map(g => `<section class="panel"><h3 style="margin-bottom:8px">${String.fromCharCode(64 + g.group_number)} csoport</h3>
+                    ${R.renderTable(g.table, { qualify: state.tournament.advance_count })}</section>`).join('');
+            } else if (!state.final_standings) {
+                html += `<section class="panel"><h3 style="margin-bottom:6px">${esc(s.title)}</h3>
+                    ${s.champion ? `<p>Győztes: <b>${esc(s.champion.name)}</b></p>` : '<p class="muted" style="margin:0">A kieséses szakasz állása a Mérkőzések fülön, az ágrajzon látható. A végeredmény a verseny lezárásakor jelenik meg.</p>'}</section>`;
+            }
+        }
+        return html || '<div class="empty"><strong>Még nincs állás</strong>A sorsolás után itt jelenik meg a tabella.</div>';
+    }
+
+    // műveletsáv
+    function renderActionbar() {
+        const bar = document.getElementById('actionbar');
+        const a = state.actions;
+        if (!a) { bar.classList.add('hide'); return; }
+        const btn = document.getElementById('primaryAction');
+        const btn2 = document.getElementById('secondaryAction');
+        const hint = document.getElementById('actionHint');
+        let label = null, action = null, text = '', label2 = null, action2 = null;
+        const t = state.tournament;
+        const openRounds = t.format_id === 3 && t.rounds_count === null;
+        if (a.can_draw) {
+            label = 'Sorsolás indítása'; action = 'draw';
+            text = `${state.entries.length} nevezés. A sorsolás után a nevezés lezárul.`;
+        } else if (a.can_next_round) {
+            label = `${state.current_round + 1}. forduló sorsolása`; action = 'next';
+            text = openRounds ? `${state.current_round} forduló kész.` : `${state.current_round}/${t.rounds_count} forduló kész.`;
+            // szabad fordulószámnál bármikor le lehet zárni a fordulókat
+            if (a.can_start_playoff) { label2 = 'Rájátszás indítása'; action2 = 'playoff'; }
+            else if (a.can_close_rounds) { label2 = 'Fordulók lezárása'; action2 = 'close'; }
+        } else if (a.can_start_playoff) {
+            label = 'Rájátszás indítása'; action = 'playoff';
+            text = 'Az alapszakasz lezárult.';
+        } else if (t.status === 1) {
+            label = 'Következő meccs'; action = 'jump';
+            text = state.results_open_from
+                ? `Eredményt ${formatDate(state.results_open_from)} napjától lehet rögzíteni.`
+                : 'Koppints egy mérkőzésre az eredmény rögzítéséhez.';
+        } else if (t.status === 2) {
+            label = 'Végeredmény'; action = 'final';
+            text = 'A verseny lezárult.';
+        }
+        bar.classList.toggle('hide', !label);
+        btn.textContent = label || '';
+        btn.dataset.action = action || '';
+        btn2.classList.toggle('hide', !label2);
+        btn2.textContent = label2 || '';
+        btn2.dataset.action = action2 || '';
+        hint.textContent = text;
+    }
+
+    ['primaryAction', 'secondaryAction'].forEach(bid => document.getElementById(bid).addEventListener('click', async (e) => {
+        const action = e.currentTarget.dataset.action;
+        const btn = e.currentTarget;
+        try {
+            if (action === 'draw') {
+                if (!(await confirmDialog(`Elindítod a sorsolást ${state.entries.length} nevezéssel? Utána már nem lehet nevezni.`, 'Sorsolás'))) return;
+                btn.disabled = true;
+                state = await API.post(`/tournaments/${id}/draw`);
+                tab = 'matches'; render(); toast('Kész a sorsolás.');
+            } else if (action === 'close') {
+                if (!(await confirmDialog(`Lezárod a fordulókat ${state.current_round} fordulóval? A verseny ezzel véget ér, a végeredmény az egyéni ranglista lesz.`, 'Fordulók lezárása'))) return;
+                btn.disabled = true;
+                state = await API.post(`/tournaments/${id}/close-rounds`);
+                tab = 'standings'; render(); toast('A fordulók lezárultak.');
+            } else if (action === 'next') {
+                btn.disabled = true;
+                state = await API.post(`/tournaments/${id}/next-round`);
+                VLRender.showLatestRound(1); // az új fordulóra ugrunk
+                tab = 'matches'; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+                toast(`Kész a ${state.current_round}. forduló sorsolása.`);
+            } else if (action === 'playoff') {
+                if (!(await confirmDialog('Elindítod a rájátszást? Utána az alapszakasz eredményei már nem módosíthatók.', 'Rájátszás indítása'))) return;
+                btn.disabled = true;
+                state = await API.post(`/tournaments/${id}/playoff`);
+                tab = 'matches'; render(); toast('Elindult a rájátszás.');
+            } else if (action === 'jump') {
+                if (tab !== 'matches') { tab = 'matches'; render(); }
+                const next = app.querySelector('.match.ready');
+                if (next) { next.scrollIntoView({ behavior: 'smooth', block: 'center' }); next.focus({ preventScroll: true }); }
+                else toast('Most nincs lejátszható mérkőzés a kiválasztott fordulóban.');
+            } else if (action === 'final') {
+                tab = 'standings'; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        } catch (err) {
+            toast(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    }));
+
+    // események
+    function bind() {
+        app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; editing = false; render(); }));
+        document.getElementById('copyLink').addEventListener('click', async () => {
+            const input = document.getElementById('shareUrl');
+            try { await navigator.clipboard.writeText(input.value); toast('Link vágólapra másolva.'); }
+            catch { input.select(); toast('Jelöld ki és másold ki a linket.'); }
+        });
+
+        const on = (sel, ev, fn) => { const el = app.querySelector(sel); if (el) el.addEventListener(ev, fn); };
+
+        on('#editBtn', 'click', async () => { editing = true; render(); await VLTournamentForm.mount(document.getElementById('editFields'), state.tournament); });
+        on('#cancelEdit', 'click', () => { editing = false; render(); });
+        on('#editForm', 'submit', async (e) => {
+            e.preventDefault();
+            try {
+                await API.put(`/tournaments/${id}`, VLTournamentForm.collect(e.target));
+                editing = false; await load(); toast('Beállítások mentve.');
+            } catch (err) { document.getElementById('editError').textContent = err.message; }
+        });
+
+        on('#entryForm', 'submit', async (e) => {
+            e.preventDefault();
+            const d = formData(e.target);
+            try {
+                await API.post(`/tournaments/${id}/entries`, { team_name: d.team_name, players: [d.p1, d.p2].filter(Boolean) });
+                await load();
+                toast('Nevezés felvéve.');
+                app.querySelector('#entryForm [name="' + (state.tournament.individual_entry ? 'p1' : 'team_name') + '"]')?.focus();
+            } catch (err) { document.getElementById('entryError').textContent = err.message; }
+        });
+
+        on('#regToggle', 'change', async (e) => {
+            try { await API.put(`/tournaments/${id}/registration`, { open: e.target.checked }); toast(e.target.checked ? 'Online jelentkezés megnyitva.' : 'Online jelentkezés lezárva.'); }
+            catch (err) { toast(err.message, 'error'); e.target.checked = !e.target.checked; }
+        });
+
+        VLRegister.mount(app, state, load);
+
+        app.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', async () => {
+            if (!(await confirmDialog('Biztosan törlöd ezt a nevezést?', 'Törlés', true))) return;
+            try { await API.del(`/tournaments/${id}/entries/${b.dataset.remove}`); await load(); toast('Nevezés törölve.'); }
+            catch (err) { toast(err.message, 'error'); }
+        }));
+
+        app.querySelectorAll('[data-seed]').forEach(inp => inp.addEventListener('change', async () => {
+            try { await API.put(`/tournaments/${id}/entries/${inp.dataset.seed}/seed`, { seed_position: inp.value || null }); toast('Kiemelés mentve.'); }
+            catch (err) { toast(err.message, 'error'); }
+        }));
+
+        on('#resetBtn', 'click', async () => {
+            if (!(await confirmDialog('Visszavonod a sorsolást? Minden mérkőzés és eredmény törlődik, a nevezések megmaradnak.', 'Visszavonás', true))) return;
+            try { state = await API.post(`/tournaments/${id}/reset`); tab = 'entries'; render(); toast('A sorsolás visszavonva.'); }
+            catch (err) { toast(err.message, 'error'); }
+        });
+        on('#deleteBtn', 'click', async () => {
+            if (!(await confirmDialog('Véglegesen törlöd a versenyt az összes adatával együtt?', 'Végleges törlés', true))) return;
+            try { await API.del(`/tournaments/${id}`); location.href = '/'; }
+            catch (err) { toast(err.message, 'error'); }
+        });
+    }
+
+    // fordulóválasztók, meccskártyák (eseménydelegálás – egyszer kötjük be)
+    R.bindPills(app, () => render());
+    app.addEventListener('click', (e) => {
+        const card = e.target.closest('button.match[data-match-id]');
+        if (card) openScore(Number(card.dataset.matchId));
+    });
+
+    // eredményrögzítés
+    const sheet = document.getElementById('scoreSheet');
+    const s1 = document.getElementById('sScore1');
+    const s2 = document.getElementById('sScore2');
+    let currentMatch = null;
+
+    function openScore(matchId) {
+        currentMatch = state.stages.flatMap(s => s.matches).find(m => m.match_id === matchId);
+        if (!currentMatch) return;
+        const t = state.tournament;
+        document.getElementById('sTeam1').textContent = currentMatch.team1_name;
+        document.getElementById('sTeam2').textContent = currentMatch.team2_name;
+        document.getElementById('scoreTitle').textContent = currentMatch.status === 1 ? 'Eredmény javítása' : 'Eredmény rögzítése';
+        s1.value = currentMatch.score1 ?? 0;
+        s2.value = currentMatch.score2 ?? 0;
+        const elim = t.format_id <= 2 || currentMatch.stage === 2;
+        document.getElementById('scoreRule').textContent = [
+            t.sets_to_win ? `A győztesnek ${t.sets_to_win} nyert szett kell.` : '',
+            elim ? 'Kieséses meccs: döntetlen nem lehet.' : (t.allow_draw ? 'Döntetlen is rögzíthető.' : 'Döntetlen nem lehetséges.')
+        ].filter(Boolean).join(' ');
+        document.getElementById('scoreError').textContent = '';
+        sheet.showModal();
+    }
+
+    sheet.addEventListener('click', (e) => {
+        const step = e.target.closest('[data-step]');
+        if (step) {
+            const [side, delta] = step.dataset.step.split(',').map(Number);
+            const input = side === 1 ? s1 : s2;
+            input.value = Math.max(0, Math.min(999, (Number(input.value) || 0) + delta));
+        }
+        if (e.target.closest('[data-close]')) sheet.close();
+    });
+    [s1, s2].forEach(inp => inp.addEventListener('focus', () => inp.select()));
+
+    document.getElementById('scoreForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const save = document.getElementById('scoreSave');
+        save.disabled = true;
+        try {
+            state = await API.post(`/matches/${currentMatch.match_id}/result`, { score1: Number(s1.value), score2: Number(s2.value) });
+            sheet.close();
+            render();
+            toast(state.tournament.status === 2 ? 'Eredmény mentve. A verseny lezárult!' : 'Eredmény mentve.');
+        } catch (err) {
+            document.getElementById('scoreError').textContent = err.message;
+        } finally {
+            save.disabled = false;
+        }
+    });
+
+    // valós idejű frissítés (SSE)
+    let liveOn = false;
+    function setLive(on) {
+        liveOn = on;
+        const dot = document.getElementById('liveDot');
+        const text = document.getElementById('liveText');
+        if (dot) dot.classList.toggle('on', on);
+        if (text) text.textContent = on ? 'Élő' : 'Nem élő';
+    }
+    let reloadTimer = null;
+    function connectLive() {
+        if (!('EventSource' in window)) return;
+        const es = new EventSource(`/api/tournaments/${id}/events`);
+        es.onopen = () => setLive(true);
+        es.onerror = () => setLive(false);
+        es.addEventListener('update', () => {
+            // ha éppen eredményt ír be vagy szerkeszt, nem rajzolunk újra alatta
+            if (sheet.open || editing || document.activeElement?.matches('input, textarea, select')) return;
+            clearTimeout(reloadTimer);
+            reloadTimer = setTimeout(load, 300);
+        });
+    }
+
+    if (!id) app.innerHTML = '<div class="empty"><strong>Hiányzó verseny-azonosító</strong><a href="/">Vissza a versenyekhez</a></div>';
+    else { load().then(connectLive); }
+</script>
+</body>
+</html>

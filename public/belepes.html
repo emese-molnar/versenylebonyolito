@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1E5A3C">
+    <title>Belépés – Versenylebonyolító</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body style="padding-bottom:24px">
+<main class="auth-box">
+    <div class="tabs" role="tablist" style="position:static">
+        <button type="button" role="tab" aria-selected="true" data-tab="login">Belépés</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="register">Regisztráció</button>
+    </div>
+
+    <form class="panel" id="loginForm" novalidate>
+        <h1 style="margin-bottom:14px">Belépés</h1>
+        <label class="field"><span>Felhasználónév vagy e-mail cím</span>
+            <input name="login" autocomplete="username" required></label>
+        <label class="field"><span>Jelszó</span>
+            <input type="password" name="password" autocomplete="current-password" required></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Belépés</button>
+    </form>
+
+    <form class="panel hide" id="registerForm" novalidate>
+        <h1 style="margin-bottom:6px">Regisztráció</h1>
+        <p class="muted small">Fiókkal versenyt szervezhetsz, előre jelentkezhetsz, és a profilodon követheted az eredményeidet.</p>
+        <label class="field"><span>Felhasználónév</span>
+            <input name="username" autocomplete="username" required minlength="3" maxlength="50">
+            <small>Ezen a néven látnak a versenyeken. Mások így tudnak nevezni téged: @felhasználónév</small></label>
+        <div class="row">
+            <label class="field"><span>Vezetéknév</span><input name="lastname" autocomplete="family-name" required maxlength="50"></label>
+            <label class="field"><span>Keresztnév</span><input name="firstname" autocomplete="given-name" required maxlength="50"></label>
+        </div>
+        <label class="field"><span>E-mail cím</span><input type="email" name="email" autocomplete="email" required maxlength="100"></label>
+        <label class="field"><span>Jelszó</span><input type="password" name="password" autocomplete="new-password" required minlength="8">
+            <small>Legalább 8 karakter.</small></label>
+        <label class="check"><input type="checkbox" name="accept_privacy" required>
+            <span>Elfogadom az <a href="/aszf.html" target="_blank" rel="noopener">ÁSZF-et</a>, és megismertem az <a href="/adatvedelem.html" target="_blank" rel="noopener">adatkezelési tájékoztatót</a>.</span></label>
+        <p class="small muted" style="margin-top:-2px">A versenyeken és a profilodon a teljes neved és a felhasználóneved jelenik meg, az e-mail címed nem nyilvános.</p>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Fiók létrehozása</button>
+    </form>
+    <p class="small muted" style="text-align:center"><a href="/">Vissza a versenyekhez</a></p>
+</main>
+<script src="/js/common.js"></script>
+<script>
+    const { API, Auth, formData } = VL;
+    VL.renderTopbar();
+    const back = new URLSearchParams(location.search).get('vissza');
+    const target = back && back.startsWith('/') && !back.startsWith('//') ? back : '/';
+
+    const forms = { login: document.getElementById('loginForm'), register: document.getElementById('registerForm') };
+    function show(tab) {
+        document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+        forms.login.classList.toggle('hide', tab !== 'login');
+        forms.register.classList.toggle('hide', tab !== 'register');
+    }
+    document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+    if (location.hash === '#regisztracio') show('register');
+
+    for (const [name, form] of Object.entries(forms)) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const err = form.querySelector('.form-error');
+            err.textContent = '';
+            if (name === 'register' && !form.elements.accept_privacy.checked) {
+                err.textContent = 'A regisztrációhoz el kell fogadnod az ÁSZF-et és az adatkezelési tájékoztatót.';
+                return;
+            }
+            try {
+                const r = await API.post(name === 'login' ? '/auth/login' : '/auth/register', formData(form));
+                Auth.save(r.token, r.user);
+                location.href = target;
+            } catch (ex) {
+                err.textContent = ex.message;
+            }
+        });
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1E5A3C">
+    <title>Adatkezelési tájékoztató – Versenylebonyolító</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body style="padding-bottom:24px">
+<!--
+    A <mark> jelölésű részek szándékosan nincsenek kitöltve: ez nem jogász által készített
+    végleges dokumentum, hanem minta, amelyet az alkalmazás üzemeltetője tölthetne ki éles használat esetén.
+-->
+<main class="legal">
+    <div class="page-head">
+        <h1>Adatvédelmi és adatkezelési tájékoztató</h1>
+        <p class="muted" style="margin-top:6px">Versenylebonyolító webalkalmazás · az (EU) 2016/679 rendelet (GDPR) szerint</p>
+    </div>
+
+    <section class="panel">
+        <h2>1. Adatkezelő adatai</h2>
+        <ul>
+            <li>Név: <mark>[az üzemeltető neve vagy cégneve]</mark></li>
+            <li>Székhely / cím: <mark>[cím]</mark></li>
+            <li>E-mail: <mark>[e-mail cím]</mark></li>
+        </ul>
+        <p>Az adatkezelő dönt az adatkezelés céljáról, jogalapjáról és időtartamáról.</p>
+
+        <h2>2. Adatfeldolgozó (tárhelyszolgáltató)</h2>
+        <ul>
+            <li>Név: <mark>[tárhelyszolgáltató neve]</mark></li>
+            <li>Székhely: <mark>[székhely]</mark></li>
+            <li>A szerver helye: <mark>[ország, az Európai Unión belül]</mark></li>
+        </ul>
+        <p>Az adatfeldolgozó kizárólag az adatkezelő utasításai alapján végzi a személyes adatok technikai tárolását,
+            azokat saját célra nem használja fel.</p>
+
+        <h2>3. Kezelt adatok köre</h2>
+        <p>A rendszer a következő adatokat gyűjti és kezeli:</p>
+        <ul>
+            <li><b>fiókadatok:</b> felhasználónév, vezeték- és keresztnév, e-mail cím, jelszó (kizárólag visszafejthetetlen, hash formában),
+                a regisztráció, valamint az ÁSZF és e tájékoztató elfogadásának időpontja,</li>
+            <li><b>versenyadatok:</b> a nevezésben szereplő teljes név, nevezések, csapatnevek, mérkőzéseredmények, helyezések és az ezekből számolt statisztikák,</li>
+            <li><b>vendégjátékosok neve,</b> amelyet a versenyszervező, vagy a publikus linken regisztráció nélkül nevező személy ad meg,</li>
+            <li><b>technikai adatok:</b> sikertelen belépési kísérletnél az IP-cím és a megadott felhasználónév,
+                valamint a böngésző helyi tárolójában (localStorage) a belépési azonosító (token).</li>
+        </ul>
+
+        <h2>4. Az adatkezelés célja</h2>
+        <ul>
+            <li>a felhasználói fiók létrehozása, a belépés és a felhasználó azonosítása,</li>
+            <li>a versenyek lebonyolítása: nevezés, sorsolás, eredményrögzítés, továbbjutás,</li>
+            <li>a versenyek állásának és eredményeinek közzététele, a játékosprofilok statisztikái,</li>
+            <li>a fiókok és az adatok védelme a jogosulatlan hozzáféréssel szemben,</li>
+            <li>kapcsolattartás a felhasználóval az adatkezeléssel és a szolgáltatással kapcsolatos ügyekben.</li>
+        </ul>
+
+        <h2>5. Az adatkezelés jogalapja</h2>
+        <ul>
+            <li><b>Fiókadatok és versenyadatok:</b> a szolgáltatás igénybevételére irányuló szerződés teljesítése, amelyet a felhasználó
+                az <a href="/aszf.html">ÁSZF</a> elfogadásával köt meg (GDPR 6. cikk (1) b)).</li>
+            <li><b>Az eredmények nyilvános közzététele és megőrzése a fiók törlése után:</b> az adatkezelő és a versenyek résztvevőinek
+                jogos érdeke (GDPR 6. cikk (1) f)): a sportversenyek eredményei nyilvánosak, és a lezárult versenyek végeredménye
+                a többi résztvevő miatt utólag nem változtatható meg.</li>
+            <li><b>Vendégjátékosok neve:</b> az adatkezelő és a versenyszervező jogos érdeke a verseny lebonyolítására (GDPR 6. cikk (1) f)).</li>
+            <li><b>IP-cím sikertelen belépésnél:</b> az adatkezelő jogos érdeke a fiókok biztonságára (GDPR 6. cikk (1) f)).</li>
+        </ul>
+
+        <h2>6. Adattárolás helye és módja</h2>
+        <p>Az adatok a 2. pontban megjelölt tárhelyszolgáltató szerverén, MySQL adatbázisban kerülnek tárolásra.
+            Az adatokhoz kizárólag az adatkezelő fér hozzá. A sikertelen belépések IP-címe nem kerül adatbázisba,
+            csak a szerver memóriájában, legfeljebb 15 percig tárolódik.</p>
+        <p><b>Nyilvánosan megjelenő adatok:</b> a versenyek publikus linkjén és a játékosprofilokon bárki láthatja a játékos teljes nevét
+            és felhasználónevét, valamint a versenyeken elért eredményeket, helyezéseket és statisztikákat. Az e-mail cím semmilyen
+            felületen nem nyilvános.</p>
+
+        <h2>7. Adatmegőrzés időtartama</h2>
+        <ul>
+            <li>A felhasználói fiókhoz tartozó adatokat a fiók törléséig őrizzük. A fiókot a felhasználó bármikor törölheti
+                a Fiókbeállítások oldalon, vagy kérheti a törlését e-mailben.</li>
+            <li>A fiók törlésekor a felhasználónév, az e-mail cím, a jelszó és a profiloldal véglegesen törlődik. A versenyek eredményei
+                között a játékos teljes neve a verseny törléséig megmarad, de már nem kapcsolódik fiókhoz. Ha a felhasználó ez ellen
+                tiltakozik, kérését e-mailben jelezheti, amelyet az adatkezelő egyedileg mérlegel.</li>
+            <li>A vendégjátékosok nevét a verseny törléséig, vagy az érintett kéréséig őrizzük.</li>
+            <li>A sikertelen belépési kísérletek adatai legfeljebb 15 perc után automatikusan törlődnek.</li>
+        </ul>
+
+        <h2>8. Adatok továbbítása</h2>
+        <p>A rendszer az adatokat nem továbbítja harmadik félnek, és nem használja marketing célra. Az alkalmazás nem használ reklámot,
+            látogatottságmérést vagy közösségi média beépülőket, a betűtípusokat is a saját szerveréről tölti be.
+            Az adatokhoz a 2. pontban megnevezett adatfeldolgozón kívül más nem fér hozzá, kivéve, ha jogszabály vagy hatósági
+            megkeresés erre kötelez.</p>
+        <p>A böngésző helyi tárolójában elhelyezett belépési azonosító a szolgáltatás működéséhez feltétlenül szükséges, ezért
+            hozzájárulást nem igényel; kijelentkezéskor törlődik. Követő vagy reklámcélú sütiket az alkalmazás nem használ.</p>
+
+        <h2>9. Az érintettek jogai</h2>
+        <p>A felhasználók bármikor jogosultak:</p>
+        <ul>
+            <li>hozzáférni a róluk kezelt adatokhoz, és azokat géppel olvasható formában megkapni: a Fiókbeállítások oldalon
+                az „Adataim letöltése” gombbal,</li>
+            <li>kérni azok helyesbítését: a név és az e-mail cím a <a href="/fiok.html">Fiókbeállítások</a> oldalon módosítható,</li>
+            <li>kérni azok törlését („elfeledtetéshez való jog”): a fiók a Fiókbeállítások oldalon törölhető (a versenyeredményeknél megmaradó névre lásd a 7. pontot),</li>
+            <li>kérni az adatkezelés korlátozását,</li>
+            <li>tiltakozni a jogos érdeken alapuló adatkezelés ellen,</li>
+            <li>panaszt tenni a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (NAIH).</li>
+        </ul>
+        <p>Az e-mailben benyújtott kérésekre az adatkezelő legkésőbb egy hónapon belül válaszol.</p>
+
+        <h2>10. Jogorvoslat</h2>
+        <p>Amennyiben a felhasználó úgy érzi, hogy adatai kezelése jogellenes, panasszal élhet a Nemzeti Adatvédelmi és
+            Információszabadság Hatóságnál (NAIH):</p>
+        <ul>
+            <li>Cím: 1055 Budapest, Falk Miksa utca 9–11.</li>
+            <li>Postacím: 1363 Budapest, Pf. 9.</li>
+            <li>Telefon: +36 1 391 1400</li>
+            <li>E-mail: ugyfelszolgalat@naih.hu</li>
+            <li>Web: https://naih.hu</li>
+        </ul>
+        <p>A felhasználó a lakóhelye szerint illetékes törvényszékhez is fordulhat.</p>
+
+        <h2>11. Biztonsági intézkedések</h2>
+        <p>A rendszer az adatokat titkosított kapcsolaton keresztül továbbítja (HTTPS), és a jelszavakat egyirányú titkosítással
+            (scrypt hash, egyedi véletlen sóval) tárolja. A műveletek jogosultságát minden esetben a szerver ellenőrzi, a sikertelen
+            belépési kísérleteket pedig a rendszer korlátozza. Adatvédelmi incidens esetén az adatkezelő 72 órán belül értesíti a NAIH-ot,
+            és ha az a felhasználók jogaira nézve magas kockázattal jár, az érintett felhasználókat is.</p>
+
+        <h2>12. Záró rendelkezések</h2>
+        <p>A tájékoztató hatályos <mark>[ÉÉÉÉ. HH. NN.]</mark>-tól, és visszavonásig érvényes.
+            Az adatkezelő fenntartja a jogot, hogy az adatkezelési tájékoztatót módosítsa, amiről a felhasználókat előzetesen,
+            a rendszer felületén vagy e-mailben értesíti.</p>
+    </section>
+</main>
+<script src="/js/common.js"></script>
+<script>VL.renderTopbar();</script>
+</body>
+</html>

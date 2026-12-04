@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1E5A3C">
+    <title>Profil – Versenylebonyolító</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body style="padding-bottom:24px">
+<main id="app"><p class="muted">Betöltés...</p></main>
+<script src="/js/common.js"></script>
+<script>
+    const { API, esc, statusChip, formatDate } = VL;
+    VL.renderTopbar();
+    const username = new URLSearchParams(location.search).get('u');
+    const app = document.getElementById('app');
+
+    (async () => {
+        try {
+            const p = await API.get(`/users/${encodeURIComponent(username || '')}`);
+            const s = p.stats;
+            document.title = `${p.user.username} – profil`;
+            const pct = (n) => (s.played ? (n / s.played) * 100 : 0);
+            app.innerHTML = `
+                <div class="page-head">
+                    <h1>${esc(p.user.lastname)} ${esc(p.user.firstname)}</h1>
+                    <p class="muted" style="margin-top:4px">@${esc(p.user.username)}, tag ${formatDate(p.user.member_since)} óta</p>
+                    ${p.is_self ? `<p class="small" style="margin:6px 0 0"><a href="/fiok.html">Fiókbeállítások</a></p>` : ''}
+                </div>
+                <div class="stats">
+                    <div class="stat"><b>${s.tournaments}</b><span>verseny</span></div>
+                    <div class="stat"><b>${s.played}</b><span>lejátszott meccs</span></div>
+                    <div class="stat"><b>${s.win_rate === null ? '–' : s.win_rate + '%'}</b><span>győzelmi arány</span></div>
+                    <div class="stat"><b>${s.titles}</b><span>versenygyőzelem${s.podiums ? `, ${s.podiums} dobogó` : ''}</span></div>
+                </div>
+                <section class="panel">
+                    <h3>Mérleg</h3>
+                    <div class="wdl" role="img" aria-label="${s.won} győzelem, ${s.drawn} döntetlen, ${s.lost} vereség">
+                        <i style="width:${pct(s.won)}%;background:var(--ok)"></i>
+                        <i style="width:${pct(s.drawn)}%;background:var(--ball)"></i>
+                        <i style="width:${pct(s.lost)}%;background:var(--red)"></i>
+                    </div>
+                    <p class="small" style="margin:0">${s.won} győzelem, ${s.drawn} döntetlen, ${s.lost} vereség; szerzett/kapott pont: ${s.scored}:${s.conceded}</p>
+                </section>
+                <section class="panel">
+                    <h3 style="margin-bottom:6px">Versenyei</h3>
+                    ${p.history.length === 0 ? '<p class="muted" style="margin:0">Még nem indult versenyen.</p>' :
+                    `<ul class="entries">${p.history.map(h => `<li>
+                        <div class="e-name"><b><a href="/v/${esc(h.public_code)}">${esc(h.name)}</a></b>
+                        <span class="small muted">${esc(h.format_name)}${h.event_date ? `, ${formatDate(h.event_date)}` : ''}</span></div>
+                        ${h.place ? `<span class="chip ${h.place === 1 ? 'status-1' : ''}">${h.place}. hely</span>` : statusChip(h.status)}
+                    </li>`).join('')}</ul>`}
+                </section>
+                ${p.organized.length ? `<section class="panel"><h3 style="margin-bottom:6px">Szervezett versenyek</h3>
+                    <ul class="entries">${p.organized.map(o => `<li><div class="e-name"><b><a href="/verseny.html?id=${o.tournament_id}">${esc(o.name)}</a></b>
+                    <span class="small muted">${esc(o.format_name)}</span></div>${statusChip(o.status)}</li>`).join('')}</ul></section>` : ''}`;
+        } catch (err) {
+            app.innerHTML = `<div class="empty"><strong>Nem található a profil</strong>${esc(err.message)}</div>`;
+        }
+    })();
+</script>
+</body>
+</html>

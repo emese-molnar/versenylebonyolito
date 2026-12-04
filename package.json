@@ -1,0 +1,22 @@
+{
+  "name": "szakdoga_app",
+  "version": "1.0.0",
+  "description": "Általános versenylebonyolító rendszer (Node.js + Express + MySQL)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "demo": "node scripts/demo.js",
+    "test": "node --test tests/algorithms.test.js tests/privacy.test.js tests/api.test.js tests/database.test.js",
+    "test:mysql": "node scripts/test-mysql.js",
+    "bench": "node scripts/bench.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.2.1",
+    "mysql2": "^3.24.5"
+  }
+}

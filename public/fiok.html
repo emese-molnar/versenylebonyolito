@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1E5A3C">
+    <title>Fiókbeállítások – Versenylebonyolító</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body style="padding-bottom:24px">
+<main class="auth-box" id="app">
+    <div class="page-head">
+        <h1>Fiókbeállítások</h1>
+        <p class="muted" style="margin-top:6px">Itt módosíthatod és letöltheted a rólad tárolt adatokat, vagy törölheted a fiókodat.
+            Részletek: <a href="/adatvedelem.html">adatkezelési tájékoztató</a>.</p>
+    </div>
+
+    <form class="panel" id="profileForm" novalidate>
+        <h3 style="margin-bottom:10px">Adataim</h3>
+        <label class="field"><span>Felhasználónév</span><input name="username_view" disabled>
+            <small>A felhasználónév nem módosítható, mert a versenyeken ezzel azonosítanak.</small></label>
+        <div class="row">
+            <label class="field"><span>Vezetéknév</span><input name="lastname" autocomplete="family-name" required maxlength="50"></label>
+            <label class="field"><span>Keresztnév</span><input name="firstname" autocomplete="given-name" required maxlength="50"></label>
+        </div>
+        <label class="field"><span>E-mail cím</span><input type="email" name="email" autocomplete="email" required maxlength="100"></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Mentés</button>
+    </form>
+
+    <form class="panel" id="passwordForm" novalidate>
+        <h3 style="margin-bottom:10px">Jelszó módosítása</h3>
+        <label class="field"><span>Jelenlegi jelszó</span><input type="password" name="current_password" autocomplete="current-password" required></label>
+        <label class="field"><span>Új jelszó</span><input type="password" name="new_password" autocomplete="new-password" required minlength="8">
+            <small>Legalább 8 karakter.</small></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-block" type="submit">Jelszó módosítása</button>
+    </form>
+
+    <section class="panel">
+        <h3 style="margin-bottom:6px">Adataim letöltése</h3>
+        <p class="small muted">Egy JSON fájlban letöltheted az összes rólad tárolt adatot: fiókadatok, nevezések, mérkőzések, szervezett versenyek.</p>
+        <button class="btn btn-block" type="button" id="exportBtn">Adataim letöltése</button>
+    </section>
+
+    <form class="panel danger-zone" id="deleteForm" novalidate>
+        <h3 style="margin-bottom:6px">Fiók törlése</h3>
+        <p class="small">A fiókod (felhasználónév, e-mail cím, jelszó) és a profiloldalad véglegesen törlődik. A versenyek
+            eredményei között a teljes neved továbbra is megmarad, de már nem kapcsolódik fiókhoz. Az általad szervezett versenyek
+            csak olvashatóan maradnak meg. A törlés nem vonható vissza.</p>
+        <label class="field"><span>Jelszó a megerősítéshez</span><input type="password" name="password" autocomplete="current-password" required></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-danger btn-block" type="submit">Fiókom végleges törlése</button>
+    </form>
+</main>
+<script src="/js/common.js"></script>
+<script>
+    const { API, Auth, toast, confirmDialog, formData } = VL;
+    if (!Auth.token) location.href = '/belepes.html?vissza=' + encodeURIComponent('/fiok.html');
+    VL.renderTopbar();
+
+    const pf = document.getElementById('profileForm');
+    const pwf = document.getElementById('passwordForm');
+    const df = document.getElementById('deleteForm');
+    const errOf = (form) => form.querySelector('.form-error');
+
+    (async () => {
+        try {
+            const { user } = await API.get('/auth/me');
+            pf.elements.username_view.value = user.username;
+            pf.elements.lastname.value = user.lastname;
+            pf.elements.firstname.value = user.firstname;
+            pf.elements.email.value = user.email;
+        } catch (err) {
+            location.href = '/belepes.html?vissza=' + encodeURIComponent('/fiok.html');
+        }
+    })();
+
+    pf.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errOf(pf).textContent = '';
+        try {
+            const { user } = await API.put('/auth/me', formData(pf));
+            Auth.save(Auth.token, user);
+            toast('Adataid elmentve.');
+        } catch (err) { errOf(pf).textContent = err.message; }
+    });
+
+    pwf.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errOf(pwf).textContent = '';
+        try {
+            await API.put('/auth/me/password', formData(pwf));
+            pwf.reset();
+            toast('A jelszavad megváltozott.');
+        } catch (err) { errOf(pwf).textContent = err.message; }
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', async () => {
+        try {
+            const data = await API.get('/auth/me/export');
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'adataim.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        } catch (err) { toast(err.message, 'error'); }
+    });
+
+    df.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errOf(df).textContent = '';
+        if (!df.elements.password.value) { errOf(df).textContent = 'Add meg a jelszavadat a megerősítéshez.'; return; }
+        const ok = await confirmDialog('Biztosan véglegesen törlöd a fiókodat? Ez nem vonható vissza.', 'Törlés', true);
+        if (!ok) return;
+        try {
+            await API.del('/auth/me', { password: df.elements.password.value });
+            Auth.clear();
+            location.href = '/?torolve=1';
+        } catch (err) { errOf(df).textContent = err.message; }
+    });
+</script>
+</body>
+</html>

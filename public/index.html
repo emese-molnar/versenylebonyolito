@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1E5A3C">
+    <title>Versenylebonyolító</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main>
+    <div class="page-head">
+        <h1>Versenyek</h1>
+        <p class="muted" id="intro" style="margin-top:6px">Csocsó-, darts- és más amatőr versenyek sorsolása, eredményei és állása egy helyen.</p>
+    </div>
+
+    <div class="pills" role="group" aria-label="Szűrés" id="scopePills">
+        <button type="button" data-scope="all" aria-pressed="true">Összes</button>
+        <button type="button" data-scope="mine" aria-pressed="false" data-auth>Általam szervezett</button>
+        <button type="button" data-scope="joined" aria-pressed="false" data-auth>Ahol játszom</button>
+    </div>
+
+    <ul class="t-list" id="tournamentList" aria-live="polite"></ul>
+
+    <section class="panel hide" id="createPanel" style="margin-top:20px">
+        <div class="panel-head"><h2>Új verseny</h2><button type="button" class="btn btn-small" id="closeCreate">Bezárás</button></div>
+        <form id="createForm" novalidate>
+            <div id="createFields"></div>
+            <p class="form-error" id="createError" role="alert"></p>
+            <button type="submit" class="btn btn-primary btn-block">Verseny létrehozása</button>
+        </form>
+    </section>
+</main>
+
+<div class="actionbar">
+    <div class="actionbar-inner">
+        <span class="hint" id="actionHint">Szervezőként jelentkezz be a verseny létrehozásához.</span>
+        <button type="button" class="btn btn-primary" id="newBtn">Új verseny</button>
+    </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script src="/js/tournamentForm.js"></script>
+<script>
+    const { API, Auth, esc, toast, statusChip, formatDate } = VL;
+    VL.renderTopbar();
+    if (new URLSearchParams(location.search).get('torolve')) VL.toast('A fiókodat töröltük.');
+
+    let scope = 'all';
+    const list = document.getElementById('tournamentList');
+
+    if (!Auth.user) document.querySelectorAll('[data-auth]').forEach(el => el.classList.add('hide'));
+    else document.getElementById('actionHint').textContent = 'Indíts új versenyt, vagy válassz egyet a listából.';
+
+    document.getElementById('scopePills').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-scope]');
+        if (!b) return;
+        scope = b.dataset.scope;
+        document.querySelectorAll('#scopePills button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        load();
+    });
+
+    async function load() {
+        try {
+            const items = await API.get(`/tournaments?scope=${scope}`);
+            if (items.length === 0) {
+                list.innerHTML = `<li class="empty"><strong>${scope === 'all' ? 'Még nincs verseny' : 'Itt még nincs semmi'}</strong>
+                    ${Auth.user ? 'Az „Új verseny” gombbal indíthatsz egyet.' : 'Jelentkezz be, és hozd létre az elsőt.'}</li>`;
+                return;
+            }
+            list.innerHTML = items.map(t => `
+                <li class="t-item"><a href="/verseny.html?id=${t.tournament_id}">
+                    <span class="t-name">${esc(t.name)}</span>
+                    <span>${statusChip(t.status)}</span>
+                    <span class="t-sub">${esc(t.format_name)}${t.sport ? `, ${esc(t.sport)}` : ''}
+                        ${t.event_date ? `<br>${formatDate(t.event_date)}` : ''}
+                        <br>${t.entry_count} nevező${t.organizer_username ? `, szervező: ${esc(t.organizer_username)}` : ''}
+                        ${t.status === 0 && t.registration_open ? '<br><b>Nevezés nyitva</b>' : ''}</span>
+                </a></li>`).join('');
+        } catch (err) {
+            list.innerHTML = `<li class="empty"><strong>Nem sikerült betölteni a versenyeket</strong>${esc(err.message)}</li>`;
+        }
+    }
+
+    const panel = document.getElementById('createPanel');
+    const form = document.getElementById('createForm');
+    let mounted = false;
+
+    document.getElementById('newBtn').addEventListener('click', async () => {
+        if (!Auth.user) { location.href = '/belepes.html?vissza=/'; return; }
+        if (!mounted) { await VLTournamentForm.mount(document.getElementById('createFields')); mounted = true; }
+        panel.classList.remove('hide');
+        panel.scrollIntoView({ behavior: 'smooth' });
+        form.querySelector('[name="name"]').focus({ preventScroll: true });
+    });
+    document.getElementById('closeCreate').addEventListener('click', () => panel.classList.add('hide'));
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = document.getElementById('createError');
+        err.textContent = '';
+        try {
+            const r = await API.post('/tournaments', VLTournamentForm.collect(form));
+            location.href = `/verseny.html?id=${r.tournament_id}&uj=1`;
+        } catch (ex) {
+            err.textContent = ex.message;
+        }
+    });
+
+    load();
+</script>
+</body>
+</html>
